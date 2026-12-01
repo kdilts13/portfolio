@@ -55,7 +55,6 @@
     "unrs-resolver@1.12.2": true,
     "@firebase/util@1.15.2": true,
     "sharp@0.34.5": true,
-    "sharp@0.35.3": true,
     "nx@23.1.1": true
   },
   "dependencies": {
