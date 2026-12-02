@@ -1,63 +1,90 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { apiFetch } from '@/lib/api';
+import { fetchMe } from '@/lib/api';
+import type { MeResponse } from '@/lib/auth/types';
 
-type MeResponse = {
-  uid: string;
-  email: string;
-  approved: boolean;
-};
+type AccountStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 type AuthState = {
   user: FirebaseUser | null;
   me: MeResponse | null;
   loading: boolean;
+  accountStatus: AccountStatus;
+  hasPermission: (permission: string) => boolean;
+  refreshMe: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthState>({
+type AccountState = Pick<AuthState, 'user' | 'me' | 'loading' | 'accountStatus'>;
+
+const initialState: AccountState = {
   user: null,
   me: null,
   loading: true,
+  accountStatus: 'idle',
+};
+
+const AuthContext = createContext<AuthState>({
+  ...initialState,
+  hasPermission: () => false,
+  refreshMe: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({
-    user: null,
-    me: null,
-    loading: true,
-  });
+  const [state, setState] = useState<AccountState>(initialState);
+  const currentUser = useRef<FirebaseUser | null>(null);
+  const generation = useRef(0);
+  const mounted = useRef(false);
+
+  const loadAccount = useCallback(async (user: FirebaseUser, request: number) => {
+    const me = await fetchMe(user);
+    if (!mounted.current || generation.current !== request || currentUser.current !== user) return;
+    setState({ user, me, loading: false, accountStatus: me ? 'ready' : 'error' });
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    const user = currentUser.current;
+    if (!mounted.current || !user) return;
+    const request = ++generation.current;
+    setState({ user, me: null, loading: true, accountStatus: 'loading' });
+    await loadAccount(user, request);
+  }, [loadAccount]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      // No Firebase user: clear everything
+    mounted.current = true;
+    const unsub = onAuthStateChanged(auth, (user) => {
+      const request = ++generation.current;
+      currentUser.current = user;
       if (!user) {
-        setState({ user: null, me: null, loading: false });
+        setState({ user: null, me: null, loading: false, accountStatus: 'idle' });
         return;
       }
 
-      // We have a Firebase user -> fetch /app-api/me once
-      try {
-        const res = await apiFetch('/app-api/me', user);
-        if (!res.ok) {
-          // If backend says 401/403/etc, just clear me
-          setState({ user, me: null, loading: false });
-          return;
-        }
-        const me = (await res.json()) as MeResponse;
-        setState({ user, me, loading: false });
-      } catch (err) {
-        console.error('Failed to fetch /app-api/me', err);
-        setState({ user, me: null, loading: false });
-      }
+      setState({ user, me: null, loading: true, accountStatus: 'loading' });
+      void loadAccount(user, request);
     });
 
-    return unsub;
-  }, []);
+    return () => {
+      mounted.current = false;
+      generation.current++;
+      currentUser.current = null;
+      unsub();
+    };
+  }, [loadAccount]);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  const hasPermission = (permission: string) =>
+    !!state.user &&
+    state.accountStatus === 'ready' &&
+    state.me?.uid === state.user.uid &&
+    state.me.permissions.includes(permission);
+
+  return (
+    <AuthContext.Provider value={{ ...state, hasPermission, refreshMe }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
