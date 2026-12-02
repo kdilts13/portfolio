@@ -74,12 +74,14 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             DocumentSnapshot snap = userRef.get().get();  // blocking but fine for now
 
             boolean approved = false;
+            var featurePermissions = java.util.Set.<FeaturePermission>of();
 
             if (!snap.exists()) {
                 // New user: create a pending record
                 Map<String, Object> data = Map.of(
                     "email", email,
                     "approved", false,
+                    "permissions", List.of(),
                     "createdAt", Timestamp.now(),
                     "updatedAt", Timestamp.now()
                 );
@@ -90,6 +92,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                 if (value instanceof Boolean b) {
                     approved = b;
                 }
+                featurePermissions = FeaturePermissions.parse(snap.get("permissions"));
             }
 
             // --- Build authorities ---
@@ -98,6 +101,7 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             if (approved) {
                 authorities.add(new SimpleGrantedAuthority("ROLE_APPROVED"));
             }
+            featurePermissions.stream().map(FeaturePermission::authority).forEach(authorities::add);
 
             var authentication = new UsernamePasswordAuthenticationToken(
                     decoded, // principal
