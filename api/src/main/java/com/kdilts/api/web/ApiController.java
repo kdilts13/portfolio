@@ -1,5 +1,6 @@
 package com.kdilts.api.web;
 
+import com.kdilts.api.security.FeaturePermission;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -8,10 +9,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 record MeResponse(
     String uid,
     String email,
-    boolean approved
+    boolean approved,
+    List<String> permissions
 ) {}
 
 @RestController
@@ -31,6 +39,15 @@ public class ApiController {
             approved = false;
         }
 
-        return ResponseEntity.ok(new MeResponse(uid, email, approved));
+        Set<String> authorities = auth.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .collect(Collectors.toSet());
+        List<String> permissions = Arrays.stream(FeaturePermission.values())
+                .filter(permission -> authorities.contains(permission.authority().getAuthority()))
+                .map(FeaturePermission::identifier)
+                .sorted(Comparator.naturalOrder())
+                .toList();
+
+        return ResponseEntity.ok(new MeResponse(uid, email, approved, permissions));
     }
 }
