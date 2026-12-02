@@ -8,6 +8,18 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import com.google.api.core.ApiFutures;
+import com.google.cloud.firestore.CollectionReference;
+import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.DocumentSnapshot;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
+import com.google.firebase.auth.FirebaseToken;
+import com.google.firebase.cloud.FirestoreClient;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import static org.mockito.Mockito.*;
 import com.google.cloud.firestore.Firestore;
 import com.kdilts.api.config.FirebaseAdminConfig;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @AutoConfigureMockMvc  // full context + real security filter chain
+@ActiveProfiles("local")
 class SecurityIntegrationTest {
 
     @Autowired
@@ -41,5 +54,75 @@ class SecurityIntegrationTest {
     void meEndpointRequiresAuth() throws Exception {
         mockMvc.perform(get("/api/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void protectedEndpointRequiresValidAuthentication() throws Exception {
+        mockMvc.perform(get("/api/coffee-preview-test")).andExpect(status().isUnauthorized());
+        FirebaseAuth auth = mock(FirebaseAuth.class);
+        when(auth.verifyIdToken("invalid")).thenThrow(mock(FirebaseAuthException.class));
+        try (var firebase = mockStatic(FirebaseAuth.class)) {
+            firebase.when(FirebaseAuth::getInstance).thenReturn(auth);
+            mockMvc.perform(get("/api/coffee-preview-test")
+                    .header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void protectedEndpointEnforcesPermissionIndependentlyOfApproval() throws Exception {
+        AtomicReference<DocumentSnapshot> current = new AtomicReference<>();
+        FirebaseAuth auth = mock(FirebaseAuth.class);
+        FirebaseToken token = mock(FirebaseToken.class);
+        when(token.getUid()).thenReturn("user-1");
+        when(token.getEmail()).thenReturn("user@example.com");
+        when(auth.verifyIdToken("valid")).thenReturn(token);
+
+        Firestore db = mock(Firestore.class);
+        CollectionReference collection = mock(CollectionReference.class);
+        DocumentReference reference = mock(DocumentReference.class);
+        when(db.collection("users")).thenReturn(collection);
+        when(collection.document("user-1")).thenReturn(reference);
+        when(reference.get()).thenAnswer(invocation -> ApiFutures.immediateFuture(current.get()));
+
+        try (var firebase = mockStatic(FirebaseAuth.class); var firestore = mockStatic(FirestoreClient.class)) {
+            firebase.when(FirebaseAuth::getInstance).thenReturn(auth);
+            firestore.when(FirestoreClient::getFirestore).thenReturn(db);
+
+            current.set(snapshot(false, List.of()));
+            protectedRequest().andExpect(status().isForbidden());
+            current.set(snapshot(true, List.of()));
+            protectedRequest().andExpect(status().isForbidden());
+            current.set(snapshot(true, List.of("unknown", "Coffee-Shop.Preview", "coffee-shop.preview.extra")));
+            protectedRequest().andExpect(status().isForbidden());
+
+            current.set(snapshot(false, List.of("coffee-shop.preview")));
+            protectedRequest().andExpect(status().isOk())
+                    .andExpect(jsonPath("$.message").value("Protected coffee shop preview endpoint accessed successfully"));
+            current.set(snapshot(true, List.of("coffee-shop.preview")));
+            protectedRequest().andExpect(status().isOk());
+
+            // The same ID token immediately reflects revocation and assignment.
+            current.set(snapshot(false, List.of()));
+            protectedRequest().andExpect(status().isForbidden());
+            current.set(snapshot(false, List.of("coffee-shop.preview")));
+            protectedRequest().andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/me").header("Authorization", "Bearer valid"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permissions[0]").value("coffee-shop.preview"));
+        }
+        verify(reference, times(8)).get();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions protectedRequest() throws Exception {
+        return mockMvc.perform(get("/api/coffee-preview-test").header("Authorization", "Bearer valid"));
+    }
+
+    private DocumentSnapshot snapshot(boolean approved, List<?> permissions) {
+        DocumentSnapshot snapshot = mock(DocumentSnapshot.class);
+        when(snapshot.exists()).thenReturn(true);
+        when(snapshot.get("approved")).thenReturn(approved);
+        when(snapshot.get("permissions")).thenReturn(permissions);
+        return snapshot;
     }
 }
