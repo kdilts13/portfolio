@@ -8,7 +8,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.context.annotation.Import;
+import com.kdilts.api.security.FeaturePermissionSecurityFixture;
 import com.google.api.core.ApiFutures;
 import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.DocumentReference;
@@ -27,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @AutoConfigureMockMvc  // full context + real security filter chain
-@ActiveProfiles("local")
+@Import(FeaturePermissionSecurityFixture.class)
 class SecurityIntegrationTest {
 
     @Autowired
@@ -58,12 +59,12 @@ class SecurityIntegrationTest {
 
     @Test
     void protectedEndpointRequiresValidAuthentication() throws Exception {
-        mockMvc.perform(get("/api/coffee-preview-test")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(FeaturePermissionSecurityFixture.PATH)).andExpect(status().isUnauthorized());
         FirebaseAuth auth = mock(FirebaseAuth.class);
         when(auth.verifyIdToken("invalid")).thenThrow(mock(FirebaseAuthException.class));
         try (var firebase = mockStatic(FirebaseAuth.class)) {
             firebase.when(FirebaseAuth::getInstance).thenReturn(auth);
-            mockMvc.perform(get("/api/coffee-preview-test")
+            mockMvc.perform(get(FeaturePermissionSecurityFixture.PATH)
                     .header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());
         }
     }
@@ -97,7 +98,7 @@ class SecurityIntegrationTest {
 
             current.set(snapshot(false, List.of("coffee-shop.preview")));
             protectedRequest().andExpect(status().isOk())
-                    .andExpect(jsonPath("$.message").value("Protected coffee shop preview endpoint accessed successfully"));
+                    .andExpect(jsonPath("$.message").value("Feature permission fixture accessed"));
             current.set(snapshot(true, List.of("coffee-shop.preview")));
             protectedRequest().andExpect(status().isOk());
 
@@ -115,7 +116,7 @@ class SecurityIntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions protectedRequest() throws Exception {
-        return mockMvc.perform(get("/api/coffee-preview-test").header("Authorization", "Bearer valid"));
+        return mockMvc.perform(get(FeaturePermissionSecurityFixture.PATH).header("Authorization", "Bearer valid"));
     }
 
     private DocumentSnapshot snapshot(boolean approved, List<?> permissions) {
