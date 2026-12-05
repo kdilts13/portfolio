@@ -66,16 +66,19 @@ it('shows loading while an account or refresh is pending', () => {
   expectHidden();
 });
 
-it('shows a retry when account retrieval fails', () => {
+it('shows a retry when account retrieval fails', async () => {
   setAuth(authState({ user, accountStatus: 'error' }));
   render(guard());
   expect(screen.getByText('Access unavailable')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  });
   expect(refreshMe).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   expectHidden();
 });
 
-it('denies approved users without permission and offers navigation and refresh', () => {
+it('denies approved users without permission and offers navigation and refresh', async () => {
   setAuth(
     authState({
       user,
@@ -86,8 +89,11 @@ it('denies approved users without permission and offers navigation and refresh',
   render(guard());
   expect(screen.getByText('Access denied')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh access' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh access' }));
+  });
   expect(refreshMe).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Refresh access' })).toBeEnabled();
   expectHidden();
 });
 
