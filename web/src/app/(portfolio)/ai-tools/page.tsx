@@ -1,4 +1,4 @@
-import AiToolsClient from '@/app/ai-tools/aiToolsClient';
+import AiToolsClient from './aiToolsClient';
 
 export default function AiToolsPage() {
   return (
