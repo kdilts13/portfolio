@@ -1,0 +1,132 @@
+.coffee-menu {
+  min-height: 100vh;
+  background: #f9f5ee;
+  color: #493323;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.coffee-menu .menu-content {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 52px 20px 32px;
+}
+.coffee-menu .menu-header {
+  text-align: center;
+  margin-bottom: 42px;
+}
+.coffee-menu .cup-icon {
+  font-size: 34px;
+  margin-bottom: 12px;
+}
+.coffee-menu h1 {
+  font-size: clamp(2rem, 7vw, 2.75rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.coffee-menu .menu-header p {
+  margin-top: 9px;
+  color: #665344;
+  font-size: 1.05rem;
+}
+.coffee-menu .category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.coffee-menu .category-grid button {
+  min-height: 52px;
+  padding: 10px 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #eae2d6;
+  color: #493323;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.coffee-menu .category-grid button.selected {
+  background: #79553c;
+  color: #fff;
+}
+.coffee-menu .category-grid button:focus-visible {
+  outline: 3px solid #493323;
+  outline-offset: 3px;
+}
+.coffee-menu .flavors {
+  margin-top: 42px;
+}
+.coffee-menu .section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px solid #bfae9e;
+  padding-bottom: 14px;
+}
+.coffee-menu h2 {
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+.coffee-menu .section-heading p {
+  color: #665344;
+  font-size: 0.85rem;
+  text-align: right;
+}
+.coffee-menu .flavor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 18px 2px;
+  border-bottom: 1px solid #ded5c8;
+}
+.coffee-menu .flavor-name {
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.coffee-menu .unavailable .flavor-name {
+  color: #746456;
+}
+.coffee-menu .labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.coffee-menu .badge {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.coffee-menu .sugar-free {
+  background: #e5ecdf;
+  color: #36512d;
+}
+.coffee-menu .out-of-stock {
+  background: #f1e1d3;
+  color: #754225;
+}
+.coffee-menu .empty {
+  padding: 28px 2px;
+  color: #665344;
+}
+.coffee-menu footer {
+  margin-top: 68px;
+  text-align: center;
+  color: #665344;
+  font-size: 0.85rem;
+}
+@media (max-width: 360px) {
+  .coffee-menu .menu-content {
+    padding-inline: 16px;
+  }
+  .coffee-menu .flavor-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
