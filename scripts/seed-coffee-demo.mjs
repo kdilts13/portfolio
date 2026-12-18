@@ -4,8 +4,9 @@ import vm from 'node:vm';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const project = process.env.GOOGLE_CLOUD_PROJECT;
-if (!host || !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host) || !project || project !== 'portfolio-dev') {
-  throw new Error('Set FIRESTORE_EMULATOR_HOST to a loopback emulator host:port and GOOGLE_CLOUD_PROJECT=portfolio-dev');
+if (!host || !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host)
+    || !['kd-portfolio-prod', 'portfolio-dev'].includes(project)) {
+  throw new Error('Set FIRESTORE_EMULATOR_HOST to a loopback emulator host:port and GOOGLE_CLOUD_PROJECT to kd-portfolio-prod or portfolio-dev');
 }
 
 const require = createRequire(import.meta.url);
@@ -19,10 +20,11 @@ vm.runInNewContext(compiled, sandbox, { timeout: 1000 });
 const { categories, flavors } = sandbox.exports;
 
 const base = `http://${host}/v1/projects/${project}/databases/(default)/documents/shops/demo`;
+const headers = { 'content-type': 'application/json', authorization: 'Bearer owner' };
 async function write(path, fields) {
   const response = await fetch(`${base}${path}`, {
     method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({ fields }),
   });
   if (!response.ok) throw new Error(`Emulator write failed (${response.status}): ${await response.text()}`);
@@ -30,7 +32,7 @@ async function write(path, fields) {
 
 const str = value => ({ stringValue: value });
 await write('', {
-  name: str('Demo Coffee Shop'),
+  name: str('Coffee Shop'),
   categories: { arrayValue: { values: categories.map(({ id, label }) => ({
     mapValue: { fields: { id: str(id), label: str(label) } },
   })) } },
@@ -39,7 +41,7 @@ await write('', {
 // Existing creation times are retained on repeat runs; only demo documents are written.
 for (const [sortOrder, flavor] of flavors.entries()) {
   const url = `${base}/flavors/${encodeURIComponent(flavor.id)}`;
-  const existingResponse = await fetch(url);
+  const existingResponse = await fetch(url, { headers });
   if (!existingResponse.ok && existingResponse.status !== 404) {
     throw new Error(`Emulator read failed (${existingResponse.status}) for ${flavor.id}`);
   }
