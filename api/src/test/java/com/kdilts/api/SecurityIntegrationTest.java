@@ -85,8 +85,8 @@ class SecurityIntegrationTest {
             firebase.verifyNoInteractions();
             firestore.verifyNoInteractions();
         }
-        verify(coffeeShopRepository, times(2)).findShop("demo");
-        verify(coffeeShopRepository, times(2)).findFlavors("demo");
+        verify(coffeeShopRepository, times(1)).findShop("demo");
+        verify(coffeeShopRepository, times(1)).findFlavors("demo");
     }
 
     @Test

@@ -11,7 +11,8 @@ import static org.mockito.Mockito.*;
 
 class PublicMenuServiceTest {
     private final CoffeeShopRepository repository = mock(CoffeeShopRepository.class);
-    private final PublicMenuService service = new PublicMenuService(repository);
+    private final PublicMenuService service = new PublicMenuService(repository,
+            new PublicMenuCacheProperties(java.time.Duration.ofSeconds(60), java.time.Duration.ofSeconds(15), 100));
 
     @Test
     void preservesOrderAndFiltersHiddenAndUnknownCategories() {
@@ -43,6 +44,7 @@ class PublicMenuServiceTest {
         assertTrue(menu.categories().isEmpty());
         assertTrue(menu.flavors().isEmpty());
         when(repository.findFlavors("demo")).thenReturn(List.of());
+        service.invalidateMenu("demo");
         assertTrue(service.findMenu("demo").orElseThrow().flavors().isEmpty());
     }
 
