@@ -1,10 +1,13 @@
 /** @jest-environment node */
-import { GET, POST } from '../src/app/app-api/public/coffee/shops/[shopId]/menu/route';
+import { GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD } from '../src/app/app-api/public/coffee/shops/[shopId]/menu/route';
 import { GET as authenticatedGet } from '../src/app/app-api/[...path]/route';
+import { maybeGetIdentityTokenForApi } from '../src/lib/server/api-identity';
 
 jest.mock('server-only', () => ({}));
 
 const context = (shopId: string) => ({ params: Promise.resolve({ shopId }) });
+const originalFetch = global.fetch;
+const originalApiBase = process.env.API_BASE;
 const request = () => new Request('http://localhost:3000/app-api/public/coffee/shops/demo/menu', {
   headers: { authorization: 'Bearer browser-token', cookie: 'session=private' },
 });
@@ -15,7 +18,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete process.env.API_BASE;
+  if (originalApiBase === undefined) delete process.env.API_BASE;
+  else process.env.API_BASE = originalApiBase;
+  global.fetch = originalFetch;
   jest.restoreAllMocks();
 });
 
@@ -30,6 +35,24 @@ it('forwards only a public GET locally without browser credentials or caching', 
   const init = (global.fetch as jest.Mock).mock.calls[0][1];
   expect(init).toMatchObject({ method: 'GET', cache: 'no-store', redirect: 'manual' });
   expect(init.headers).toEqual({});
+});
+
+it('drops incoming query parameters', async () => {
+  (global.fetch as jest.Mock).mockResolvedValue(new Response('{}'));
+  await GET(new Request('http://localhost:3000/app-api/public/coffee/shops/demo/menu?secret=client'), context('demo'));
+  expect((global.fetch as jest.Mock).mock.calls[0][0]).toBe('http://localhost:8080/api/coffee/shops/demo/menu');
+});
+
+it('recognizes only parsed localhost and 127.0.0.1 HTTP(S) URLs as local', async () => {
+  for (const base of ['http://localhost:8080', 'https://localhost', 'http://127.0.0.1:8080', 'https://127.0.0.1']) {
+    expect(await maybeGetIdentityTokenForApi(base)).toBeNull();
+  }
+  expect(global.fetch).not.toHaveBeenCalled();
+  (global.fetch as jest.Mock).mockImplementation(async () => new Response('service-token'));
+  for (const base of ['https://localhost.example.com', 'http://127.0.0.1.example.com', 'https://api.example.run.app']) {
+    expect(await maybeGetIdentityTokenForApi(base)).toBe('service-token');
+  }
+  expect(global.fetch).toHaveBeenCalledTimes(3);
 });
 
 it('uses a Cloud Run identity token without forwarding client credentials', async () => {
@@ -50,7 +73,9 @@ it('uses a Cloud Run identity token without forwarding client credentials', asyn
 
 it('rejects bad IDs and unsupported methods without network access', async () => {
   expect((await GET(request(), context('Bad_ID'))).status).toBe(400);
-  expect((await POST()).status).toBe(405);
+  for (const method of [POST, PUT, PATCH, DELETE, OPTIONS, HEAD]) {
+    expect((await method()).status).toBe(405);
+  }
   expect(global.fetch).not.toHaveBeenCalled();
 });
 

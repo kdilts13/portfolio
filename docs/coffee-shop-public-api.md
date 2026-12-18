@@ -15,6 +15,7 @@ Automated validation from the repository root:
 
 ```bash
 cd api && ./mvnw test && ./mvnw package
+cd ..
 npm run test --workspace=web -- --runInBand
 npm run build --workspace=web
 ```

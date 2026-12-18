@@ -25,6 +25,9 @@ import com.google.cloud.firestore.Firestore;
 import com.kdilts.api.config.FirebaseAdminConfig;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
@@ -69,16 +72,21 @@ class SecurityIntegrationTest {
         try (var firebase = mockStatic(FirebaseAuth.class); var firestore = mockStatic(FirestoreClient.class)) {
             mockMvc.perform(get("/api/coffee/shops/demo/menu")).andExpect(status().isOk())
                     .andExpect(jsonPath("$.flavors").isEmpty());
+            mockMvc.perform(get("/api/coffee/shops/demo/menu").queryParam("view", "public"))
+                    .andExpect(status().isOk());
             mockMvc.perform(get("/api/coffee/shops/Bad_ID/menu")).andExpect(status().isBadRequest());
             mockMvc.perform(post("/api/coffee/shops/demo/menu")).andExpect(status().isUnauthorized());
+            mockMvc.perform(put("/api/coffee/shops/demo/menu")).andExpect(status().isUnauthorized());
+            mockMvc.perform(patch("/api/coffee/shops/demo/menu")).andExpect(status().isUnauthorized());
+            mockMvc.perform(delete("/api/coffee/shops/demo/menu")).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/coffee/shops/demo/menu/extra")).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/coffee/shops/demo/manage")).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
             firebase.verifyNoInteractions();
             firestore.verifyNoInteractions();
         }
-        verify(coffeeShopRepository).findShop("demo");
-        verify(coffeeShopRepository).findFlavors("demo");
+        verify(coffeeShopRepository, times(2)).findShop("demo");
+        verify(coffeeShopRepository, times(2)).findFlavors("demo");
     }
 
     @Test

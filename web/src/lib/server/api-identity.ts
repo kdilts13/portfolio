@@ -7,12 +7,13 @@ export function requireApiBase() {
 }
 
 function isLocalApiBase(apiBase: string) {
-  return (
-    apiBase.startsWith('http://localhost') ||
-    apiBase.startsWith('http://127.0.0.1') ||
-    apiBase.startsWith('https://localhost') ||
-    apiBase.startsWith('https://127.0.0.1')
-  );
+  try {
+    const url = new URL(apiBase);
+    return (url.protocol === 'http:' || url.protocol === 'https:') &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
 }
 
 export async function maybeGetIdentityTokenForApi(apiBase: string) {
