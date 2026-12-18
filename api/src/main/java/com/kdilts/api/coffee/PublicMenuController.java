@@ -8,12 +8,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
-import java.util.regex.Pattern;
 
 @RestController
 public class PublicMenuController {
     private static final Logger log = LoggerFactory.getLogger(PublicMenuController.class);
-    private static final Pattern SHOP_ID = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?");
     private final PublicMenuService service;
 
     public PublicMenuController(PublicMenuService service) {
@@ -22,7 +20,7 @@ public class PublicMenuController {
 
     @GetMapping("/api/coffee/shops/{shopId}/menu")
     public ResponseEntity<?> getMenu(@PathVariable String shopId) {
-        if (!SHOP_ID.matcher(shopId).matches()) {
+        if (!Shop.ID.matcher(shopId).matches()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid shop ID"));
         }
         try {

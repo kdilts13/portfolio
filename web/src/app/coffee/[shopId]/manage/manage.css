@@ -1,0 +1,265 @@
+.coffee-staff {
+  --cream: #f9f5ee;
+  --ink: #493323;
+  --line: #ded1bf;
+  --brown: #745036;
+  min-height: 100vh;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.coffee-staff .staff-content {
+  max-width: 740px;
+  margin: auto;
+  padding: 14px clamp(14px, 4vw, 28px) 60px;
+}
+.coffee-staff :is(header, .staff-title, .staff-actions, .staff-filters) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.coffee-staff header {
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.coffee-staff .staff-mark {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+.coffee-staff .staff-title {
+  flex-wrap: wrap;
+  margin: 22px 0 10px;
+}
+.coffee-staff h1,
+.coffee-staff h2 {
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.coffee-staff h1 {
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+}
+.coffee-staff h2 {
+  font-size: 1.35rem;
+}
+.coffee-staff section {
+  margin-top: 22px;
+}
+.coffee-staff section h2 {
+  padding-bottom: 11px;
+  border-bottom: 2px solid #bfae9e;
+}
+.coffee-staff p {
+  color: #665344;
+  padding: 5px 0;
+}
+.coffee-staff a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--brown);
+  font-size: 0.94rem;
+  font-weight: bold;
+  margin-right: 6px;
+}
+.coffee-staff :where(button, select, input:not([type='radio'], [type='checkbox'])) {
+  min-height: 46px;
+  min-width: 0;
+  border: 1px solid #bfae9e;
+  border-radius: 10px;
+  background: #fffdfa;
+  padding: 9px 12px;
+}
+.coffee-staff :is(button, select, label) {
+  cursor: pointer;
+}
+.coffee-staff button {
+  font-weight: bold;
+}
+.coffee-staff button.primary {
+  background: var(--brown);
+  border-color: var(--brown);
+  color: white;
+}
+.coffee-staff button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.coffee-staff :focus-visible {
+  outline: 3px solid #194f72;
+  outline-offset: 2px;
+}
+.coffee-staff .staff-tools {
+  position: sticky;
+  top: 0;
+  background: var(--cream);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.coffee-staff .staff-actions input {
+  flex: 1;
+}
+.coffee-staff .staff-actions button {
+  flex-shrink: 0;
+}
+.coffee-staff .staff-filters {
+  margin-top: 8px;
+}
+.coffee-staff .staff-filters select {
+  max-width: 62%;
+}
+.coffee-staff .staff-filters span {
+  color: #665344;
+  font-size: 0.875rem;
+  text-align: right;
+}
+.coffee-staff .staff-row {
+  scroll-margin-top: 200px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  min-height: 64px;
+  padding: 12px 2px;
+  font-size: 1.05rem;
+}
+.coffee-staff .staff-row:hover {
+  background: #f0e8db;
+}
+.coffee-staff small {
+  display: block;
+  font-size: 0.83rem;
+  color: #406137;
+  font-weight: 400;
+}
+.coffee-staff .staff-chevron {
+  font-size: 1.45rem;
+  color: var(--brown);
+}
+.coffee-staff .staff-tag {
+  font-size: 0.8rem;
+  border-radius: 24px;
+  padding: 5px 10px;
+}
+.coffee-staff .staff-available,
+.coffee-staff .staff-notice {
+  background: #e1ecdc;
+  color: #325028;
+}
+.coffee-staff .staff-unavailable {
+  background: #f5dfca;
+  color: #804019;
+}
+.coffee-staff .staff-hidden {
+  background: #e7e2ea;
+  color: #59475f;
+}
+.coffee-staff .staff-notice,
+.coffee-staff [role='alert'] {
+  padding: 10px 12px;
+  font-weight: bold;
+  margin: 10px 0;
+  border-radius: 8px;
+}
+.coffee-staff .staff-notice {
+  margin-bottom: 0;
+}
+.coffee-staff [role='alert'] {
+  color: #882d1b;
+  background: #fbe6dc;
+}
+.coffee-staff .staff-dialog {
+  margin: auto;
+  background: var(--cream);
+  color: var(--ink);
+  width: min(94vw, 470px);
+  max-height: 92dvh;
+  border-radius: 18px;
+  padding: clamp(14px, 4vw, 24px);
+  overscroll-behavior: contain;
+}
+.coffee-staff .staff-dialog::backdrop {
+  background: #2e2019a6;
+}
+.coffee-staff .staff-dialog :is(label, legend) {
+  display: block;
+  font-weight: bold;
+  margin-top: 14px;
+}
+.coffee-staff .staff-dialog :is(input[type='text'], select) {
+  width: 100%;
+  font-weight: normal;
+  margin-top: 4px;
+}
+.coffee-staff .staff-dialog .staff-status {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 0.87fr;
+  gap: 5px;
+}
+.coffee-staff .staff-dialog .staff-status label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 6px 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-size: 0.91rem;
+  min-height: 52px;
+  padding: 4px;
+}
+.coffee-staff .staff-status label:not(:has(:checked)) {
+  color: var(--ink);
+  background: #fffdfa;
+  border: 1px solid #bfae9e;
+}
+.coffee-staff .staff-status label:has(:checked) {
+  border-color: currentColor;
+}
+.coffee-staff .staff-status label:has(:focus-visible) {
+  outline: 3px solid #194f72;
+}
+.coffee-staff .staff-status input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.coffee-staff .staff-dialog p {
+  font-size: 0.94rem;
+}
+.coffee-staff .staff-dialog .staff-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+}
+.coffee-staff input[type='checkbox'] {
+  accent-color: var(--brown);
+  width: 22px;
+  height: 22px;
+}
+.coffee-staff .staff-dialog .staff-actions {
+  margin-top: 16px;
+}
+.coffee-staff .staff-dialog .primary {
+  flex: 1;
+}
+@media (max-height: 520px) {
+  .coffee-staff .staff-tools {
+    position: static;
+  }
+}

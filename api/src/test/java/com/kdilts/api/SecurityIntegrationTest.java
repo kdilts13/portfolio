@@ -19,6 +19,8 @@ import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
 import com.google.firebase.cloud.FirestoreClient;
 import java.util.List;
+import java.util.Map;
+import com.kdilts.api.coffee.*;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.mockito.Mockito.*;
 import com.google.cloud.firestore.Firestore;
@@ -145,6 +147,64 @@ class SecurityIntegrationTest {
                     .andExpect(jsonPath("$.permissions[0]").value("coffee-shop.preview"));
         }
         verify(reference, times(8)).get();
+    }
+
+    @Test
+    void managementRequiresExactEditorMembershipFromVerifiedUserOnEveryRequest() throws Exception {
+        String path = "/api/coffee/shops/demo/manage";
+        String flavor = "/flavors/vanilla";
+        String create = "/flavors/f2dc62dc-3fb8-4d68-966b-f616ae2c015d";
+        String changes = "{\"status\":\"hidden\"}";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(patch(path + flavor).contentType("application/json").content(changes))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(path + create)).andExpect(status().isUnauthorized());
+
+        FirebaseAuth auth = mock(FirebaseAuth.class);
+        FirebaseToken token = mock(FirebaseToken.class);
+        when(token.getUid()).thenReturn("staff");
+        when(auth.verifyIdToken("valid")).thenReturn(token);
+        Firestore db = mock(Firestore.class, RETURNS_DEEP_STUBS);
+        DocumentSnapshot user = snapshot(true, List.of("coffee-shop.preview"));
+        when(db.collection("users").document("staff").get()).thenReturn(ApiFutures.immediateFuture(user));
+        String header = "X-Firebase-Authorization";
+        String bearer = "Bearer valid";
+        try (var firebase = mockStatic(FirebaseAuth.class); var firestore = mockStatic(FirestoreClient.class)) {
+            firebase.when(FirebaseAuth::getInstance).thenReturn(auth);
+            firestore.when(FirestoreClient::getFirestore).thenReturn(db);
+            mockMvc.perform(get(path).header(header, bearer).header("firebaseUid", "manager"))
+                    .andExpect(status().isForbidden());
+            when(user.get("coffeeShops")).thenReturn(Map.of("demo", "editor", "other", true));
+            String other = "/api/coffee/shops/other/manage";
+            mockMvc.perform(get(other).header(header, bearer)).andExpect(status().isForbidden());
+            mockMvc.perform(patch(other + flavor).header(header, bearer).contentType("application/json").content(changes))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put(other + create).header(header, bearer).contentType("application/json").content("{}"))
+                    .andExpect(status().isForbidden());
+            verifyNoInteractions(coffeeShopRepository);
+
+            when(user.get("approved")).thenReturn(false);
+            when(user.get("permissions")).thenReturn(List.of());
+            when(coffeeShopRepository.findShop("demo")).thenReturn(java.util.Optional.of(
+                    new Shop("demo", "Shop", List.of(new ShopCategory("classic", "Classic")))));
+            when(coffeeShopRepository.findFlavors("demo")).thenReturn(List.of(
+                    new Flavor("vanilla", "Vanilla", "classic", FlavorStatus.HIDDEN, true, 0, null, null)));
+            mockMvc.perform(get(path).header(header, bearer)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(jsonPath("$.flavors[0].status").value("hidden"))
+                    .andExpect(jsonPath("$.flavors[0].createdAt").doesNotExist());
+            mockMvc.perform(patch(path + flavor).header(header, bearer).contentType("application/json")
+                    .content("{\"shopId\":\"other\",\"status\":\"hidden\"}")).andExpect(status().isBadRequest());
+            mockMvc.perform(get(path.replace("demo", "Bad_ID")).header(header, bearer)).andExpect(status().isBadRequest());
+            when(coffeeShopRepository.findShop("demo")).thenReturn(java.util.Optional.empty())
+                    .thenThrow(new IllegalStateException("private details"));
+            mockMvc.perform(get(path).header(header, bearer)).andExpect(status().isNotFound());
+            mockMvc.perform(get(path).header(header, bearer)).andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.error").value("Menu unavailable"));
+            when(user.get("coffeeShops")).thenReturn(Map.of());
+            mockMvc.perform(patch(path + flavor).header(header, bearer).contentType("application/json").content(changes))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     private org.springframework.test.web.servlet.ResultActions protectedRequest() throws Exception {
