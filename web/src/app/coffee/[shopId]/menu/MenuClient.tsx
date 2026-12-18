@@ -47,7 +47,13 @@ export default function MenuClient({ shopId }: { shopId: string }) {
       <div className="menu-content">
         <header className="menu-header">
           <div className="cup-icon" aria-hidden="true">☕</div>
-          <h1>{!invalid && current.status === 'ready' ? current.menu.name : 'Coffee Menu'}</h1>
+          {!invalid && current.status === 'loading' ? (
+            <h1 className="menu-heading-loading" aria-label="Loading menu">
+              <span className="skeleton menu-heading-skeleton" aria-hidden="true" />
+            </h1>
+          ) : (
+            <h1>{!invalid && current.status === 'ready' ? current.menu.name : 'Coffee Menu'}</h1>
+          )}
           <p>Explore our flavors</p>
         </header>
 

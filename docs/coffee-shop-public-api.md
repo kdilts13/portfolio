@@ -19,15 +19,10 @@ curl -i http://localhost:8080/api/coffee/shops/demo/menu
 curl -i http://localhost:3000/app-api/public/coffee/shops/demo/menu
 ```
 
-Open `http://localhost:3000/coffee/demo/menu` to see the seeded menu. To check data changes, edit a demo shop or flavor document in the local Firestore emulator UI at `http://localhost:4000`, then refresh the page. The next page load fetches the current data through the public proxy. Do not use production Firestore for this check.
-
-Standard automated validation from the repository root: `npm run check:all`.
+Open `http://localhost:3000/coffee/demo/menu` to see the seeded menu. To check data changes, edit a demo shop or flavor document in the local Firestore emulator UI at `http://localhost:4000`. Refreshing the page makes a new request through the public proxy, but the API can return its cached response for up to 60 seconds after the first successful load. A cached missing shop can remain missing for up to 15 seconds. Wait for expiration or restart the local API to clear its in-memory cache, then refresh again. The frontend and Next.js proxy use `no-store`; expiration and invalidation apply independently to each API instance. Do not use production Firestore for this check.
 
 Automated validation from the repository root:
 
 ```bash
-cd api && ./mvnw test && ./mvnw package
-cd ..
-npm run test --workspace=web -- --runInBand
-npm run build --workspace=web
+npm run check:all
 ```

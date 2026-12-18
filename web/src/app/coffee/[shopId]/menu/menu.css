@@ -23,6 +23,17 @@
   font-weight: 700;
   letter-spacing: -0.025em;
 }
+.coffee-menu .menu-heading-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.15em;
+}
+.coffee-menu .menu-heading-skeleton {
+  display: block;
+  width: min(65%, 280px);
+  height: 0.82em;
+}
 .coffee-menu .menu-header p {
   margin-top: 9px;
   color: #665344;
