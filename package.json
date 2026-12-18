@@ -10,7 +10,8 @@
     "nx": "nx",
     "check:api": "cd api && mvnw.cmd test && mvnw.cmd package -DskipTests",
     "check:web": "npm run test --workspace=web && npm run build --workspace=web",
-    "check:all": "npm run check:api && npm run check:web"
+    "check:all": "npm run check:api && npm run check:web",
+    "seed:coffee": "set \"FIRESTORE_EMULATOR_HOST=127.0.0.1:8081\" && set \"GOOGLE_CLOUD_PROJECT=kd-portfolio-prod\" && node scripts/seed-coffee-demo.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.8.0",
