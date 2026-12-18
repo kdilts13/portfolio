@@ -1,6 +1,6 @@
 # Coffee shop demo data
 
-The opt-in seed reads `web/src/app/coffee/demo/menu/data.ts` and writes `shops/demo` (named `Coffee Shop`) and its `flavors` subcollection. Array positions become zero-based `sortOrder` values. Re-running it resets the seeded flavor properties to their original mock values, updates the same document IDs, and retains each existing `createdAt`. It writes no unrelated documents.
+The opt-in seed reads `web/src/lib/coffee/demo-seed-data.ts` and writes `shops/demo` (named `Coffee Shop`) and its `flavors` subcollection. Array positions become zero-based `sortOrder` values. Re-running it resets the seeded flavor properties to their original mock values, updates the same document IDs, and retains each existing `createdAt`. It writes no unrelated documents.
 
 From the repository root, install dependencies with `npm ci` if needed. Start the existing VS Code **Run Firestore Emulator** task (or **Run All (Emulator + API + Web)**). The task starts the emulator on `127.0.0.1:8081` with project `kd-portfolio-prod`. Once it is ready, run the seed from the repository root:
 

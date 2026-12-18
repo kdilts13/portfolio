@@ -11,7 +11,7 @@ if (!host || !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host)
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
-const source = await readFile(new URL('../web/src/app/coffee/demo/menu/data.ts', import.meta.url), 'utf8');
+const source = await readFile(new URL('../web/src/lib/coffee/demo-seed-data.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
