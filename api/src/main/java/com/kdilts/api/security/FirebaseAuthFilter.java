@@ -37,7 +37,8 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
         return path.equals("/")
             || path.equals("/actuator/health")
-            || path.startsWith("/error");
+            || path.startsWith("/error")
+            || PublicMenuRequestMatcher.GET_MENU.matches(request);
     }
 
     @Override

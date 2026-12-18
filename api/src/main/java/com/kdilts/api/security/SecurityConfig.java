@@ -27,6 +27,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers(PublicMenuRequestMatcher.GET_MENU).permitAll()
                 .requestMatchers("/api/me").authenticated()
                 .requestMatchers("/api/ai/**").authenticated()
                 .requestMatchers("/api/**").authenticated()

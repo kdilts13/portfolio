@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
 import com.google.cloud.firestore.Firestore;
 import com.kdilts.api.config.FirebaseAdminConfig;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
@@ -33,6 +34,9 @@ class SecurityIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.kdilts.api.coffee.CoffeeShopRepository coffeeShopRepository;
 
     // This replaces the real FirebaseAdminConfig with a Mockito mock for this test context.
     @TestConfiguration
@@ -55,6 +59,26 @@ class SecurityIntegrationTest {
     void meEndpointRequiresAuth() throws Exception {
         mockMvc.perform(get("/api/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void onlyExactMenuGetIsPublicAndDoesNotAuthenticate() throws Exception {
+        when(coffeeShopRepository.findShop("demo")).thenReturn(java.util.Optional.of(
+                new com.kdilts.api.coffee.Shop("demo", "Coffee Shop", List.of())));
+        when(coffeeShopRepository.findFlavors("demo")).thenReturn(List.of());
+        try (var firebase = mockStatic(FirebaseAuth.class); var firestore = mockStatic(FirestoreClient.class)) {
+            mockMvc.perform(get("/api/coffee/shops/demo/menu")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.flavors").isEmpty());
+            mockMvc.perform(get("/api/coffee/shops/Bad_ID/menu")).andExpect(status().isBadRequest());
+            mockMvc.perform(post("/api/coffee/shops/demo/menu")).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/coffee/shops/demo/menu/extra")).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/coffee/shops/demo/manage")).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
+            firebase.verifyNoInteractions();
+            firestore.verifyNoInteractions();
+        }
+        verify(coffeeShopRepository).findShop("demo");
+        verify(coffeeShopRepository).findFlavors("demo");
     }
 
     @Test

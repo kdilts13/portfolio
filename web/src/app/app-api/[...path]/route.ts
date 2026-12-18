@@ -1,46 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { maybeGetIdentityTokenForApi, requireApiBase } from '@/lib/server/api-identity';
 
 export const runtime = 'nodejs';
-
-const API_BASE = process.env.API_BASE;
-
-function requireEnv(name: string, val?: string) {
-  if (!val) throw new Error(`Missing required env var: ${name}`);
-  return val;
-}
-
-function isLocalApiBase(apiBase: string) {
-  return (
-    apiBase.startsWith('http://localhost') ||
-    apiBase.startsWith('http://127.0.0.1') ||
-    apiBase.startsWith('https://localhost') ||
-    apiBase.startsWith('https://127.0.0.1')
-  );
-}
-
-async function fetchCloudRunIdentityToken(audience: string) {
-  // Works on Cloud Run (and other GCP compute) via metadata server.
-  const url =
-    'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity' +
-    `?audience=${encodeURIComponent(audience)}&format=full`;
-
-  const res = await fetch(url, {
-    headers: { 'Metadata-Flavor': 'Google' },
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Failed to fetch identity token (${res.status}): ${text}`);
-  }
-
-  return res.text();
-}
-
-async function maybeGetIdentityTokenForApi(apiBase: string) {
-  // Local Spring Boot does not need (and cannot fetch) a Cloud Run identity token.
-  if (isLocalApiBase(apiBase)) return null;
-  return fetchCloudRunIdentityToken(apiBase);
-}
 
 function stripHopByHopHeaders(headers: Headers) {
   // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers#hbh
@@ -68,7 +29,7 @@ function getAppApiPath(req: NextRequest): string[] {
 }
 
 async function proxy(req: NextRequest) {
-  const apiBase = requireEnv('API_BASE', API_BASE);
+  const apiBase = requireApiBase();
 
   // Cloud Run IAM auth token - audience should match the API origin.
   const token = await maybeGetIdentityTokenForApi(apiBase);
