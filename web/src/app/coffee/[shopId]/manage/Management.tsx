@@ -52,6 +52,8 @@ export default function Management({ shopId }: { shopId: string }) {
           <p role="alert">Invalid shop link. Check the address.</p>
         ) : loading ? (
           <p role="status">Checking your account…</p>
+        ) : accountStatus === 'error' && !user ? (
+          <p role="alert">Authentication is unavailable. Reload this page to try again.</p>
         ) : !user ? (
           <section>
             <h1>Manage flavors</h1>

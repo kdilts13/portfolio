@@ -124,8 +124,12 @@ test('E · sign-out and account switch conceal the previous draft', async ({
   await button(account, 'Sign out').click();
   await expect(button(account, /^Sign in$/)).toBeVisible();
   await page.bringToFront();
-  await expect.soft(page.getByRole('link', { name: /Sign in/ })).toBeVisible();
-  await expect.soft(dialog(page)).toHaveCount(0, { timeout: 1000 });
+  await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0, { timeout: 1000 });
+  await expect(save(page)).toHaveCount(0);
+  await expect(input(page)).toHaveCount(0);
+  await expect(button(page, 'Vanilla')).toHaveCount(0);
+  expect(await flavors(shop)).toEqual(before);
   await test.info().attach('management after sign-out', {
     body: await page.screenshot(),
     contentType: 'image/png',

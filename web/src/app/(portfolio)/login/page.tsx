@@ -20,8 +20,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [msg, setMsg] = useState<string | null>(null);
+  const [initializing, setInitializing] = useState(true);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => onAuthStateChanged(auth, (current) => {
+    if (auth.currentUser !== current) return;
+    setUser(current);
+    setInitializing(false);
+  }, () => {
+    setUser(null);
+    setAuthUnavailable(true);
+    setInitializing(false);
+  }), []);
 
   const getFirebaseErrorMessage = (err: unknown): string => {
     if (err instanceof FirebaseError) return err.code;
@@ -60,7 +70,11 @@ export default function LoginPage() {
           )}
         </header>
 
-        {!user ? (
+        {initializing ? (
+          <p role="status">Checking your account…</p>
+        ) : authUnavailable ? (
+          <p role="alert">Authentication is unavailable. Reload this page to try again.</p>
+        ) : !user ? (
           <>
             <div className="space-y-4">
               <label className="block space-y-1 text-sm">
@@ -127,7 +141,12 @@ export default function LoginPage() {
               type="button"
               className="btn-outline w-full justify-center"
               onClick={async () => {
-                await signInWithPopup(auth, new GoogleAuthProvider());
+                setMsg(null);
+                try {
+                  await signInWithPopup(auth, new GoogleAuthProvider());
+                } catch (error) {
+                  setMsg(getFirebaseErrorMessage(error));
+                }
               }}
             >
               Sign in with Google
@@ -166,14 +185,20 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => {
-                  auth.signOut();
-                  setPassword('');
+                onClick={async () => {
+                  setMsg(null);
+                  try {
+                    await auth.signOut();
+                    setPassword('');
+                  } catch (error) {
+                    setMsg(getFirebaseErrorMessage(error));
+                  }
                 }}
               >
                 Sign out
               </button>
             </div>
+            {msg && <p role="alert">{msg}</p>}
           </>
         )}
       </section>

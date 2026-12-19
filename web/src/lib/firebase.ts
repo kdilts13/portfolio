@@ -1,8 +1,10 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
-  getAuth,
-  setPersistence,
+  initializeAuth,
+  inMemoryPersistence,
   browserLocalPersistence,
+  indexedDBLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
 } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
@@ -16,14 +18,20 @@ const firebaseConfig = {
 };
 
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+// Select persistence before the SDK registers its cross-tab storage listener.
+// IndexedDB remains available for migration and as a fallback.
+export const auth = initializeAuth(app, typeof window === 'undefined' ? {
+  persistence: inMemoryPersistence,
+} : {
+  persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
+});
 export const db = getFirestore(app);
 
 // Point Auth SDK at emulator in dev
 if (process.env.NODE_ENV !== 'production') {
   // Avoid double-connect on HMR
-  // @ts-expect-error internal field
-  if (!auth._isEmulator)
+  if (!auth.emulatorConfig)
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 
   // Only connect Firestore emulator if not already configured
@@ -32,5 +40,3 @@ if (process.env.NODE_ENV !== 'production') {
     connectFirestoreEmulator(db, '127.0.0.1', 8081);
   }
 }
-
-setPersistence(auth, browserLocalPersistence).catch(() => {});

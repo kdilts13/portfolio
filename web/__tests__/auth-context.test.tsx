@@ -3,8 +3,9 @@ import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { fetchMe } from '../src/lib/api';
 import { AuthProvider, useAuth } from '../src/context/auth-context';
+import { auth } from '@/lib/firebase';
 
-jest.mock('@/lib/firebase', () => ({ auth: {} }));
+jest.mock('@/lib/firebase', () => ({ auth: { currentUser: null } }));
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn() }));
 jest.mock('@/lib/api', () => ({ fetchMe: jest.fn() }));
 
@@ -14,6 +15,7 @@ let authChanged: (user: User | null) => void;
 const unsubscribe = jest.fn();
 const userA = { uid: 'a' } as User;
 const userB = { uid: 'b' } as User;
+const mockAuth = auth as { currentUser: User | null };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -54,7 +56,10 @@ function state() {
 beforeEach(() => {
   jest.clearAllMocks();
   (onAuthStateChanged as jest.Mock).mockImplementation((_auth, callback) => {
-    authChanged = callback;
+    authChanged = (user) => {
+      mockAuth.currentUser = user;
+      callback(user);
+    };
     return unsubscribe;
   });
 });
@@ -215,6 +220,20 @@ it('ignores a delayed response after sign-out', async () => {
     pending.resolve(account('a', false, ['coffee-shop.preview']));
   });
   expect(state()).toMatchObject({ uid: null, me: null, accountStatus: 'idle', hasPreview: false });
+});
+
+it('ignores account data when the SDK has signed out before the observer runs', async () => {
+  const pending = deferred<Account>();
+  fetchAccount.mockReturnValueOnce(pending.promise);
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await act(async () => { authChanged(userA); });
+  mockAuth.currentUser = null;
+  await act(async () => {
+    pending.resolve(account('a', false, ['coffee-shop.preview']));
+  });
+  expect(state()).toMatchObject({ me: null, hasPreview: false });
+  await act(async () => { authChanged(null); });
+  expect(state()).toMatchObject({ uid: null, me: null, accountStatus: 'idle' });
 });
 
 it('does not let an older successful refresh overwrite a newer result', async () => {
