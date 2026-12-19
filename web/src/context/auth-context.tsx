@@ -40,13 +40,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadAccount = useCallback(async (user: FirebaseUser, request: number) => {
     const me = await fetchMe(user);
-    if (!mounted.current || generation.current !== request || currentUser.current !== user) return;
+    if (
+      !mounted.current ||
+      generation.current !== request ||
+      currentUser.current !== user ||
+      auth.currentUser !== user
+    )
+      return;
     setState({ user, me, loading: false, accountStatus: me ? 'ready' : 'error' });
   }, []);
 
   const refreshMe = useCallback(async () => {
     const user = currentUser.current;
-    if (!mounted.current || !user) return;
+    if (!mounted.current || !user || auth.currentUser !== user) return;
     const request = ++generation.current;
     setState({ user, me: null, loading: true, accountStatus: 'loading' });
     await loadAccount(user, request);
@@ -55,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     mounted.current = true;
     const unsub = onAuthStateChanged(auth, (user) => {
+      if (!mounted.current || auth.currentUser !== user) return;
       const request = ++generation.current;
       currentUser.current = user;
       if (!user) {

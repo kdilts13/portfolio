@@ -1,14 +1,16 @@
-import type { Flavor } from './data';
+import type { PublicMenuFlavor } from '@/lib/coffee/public-menu';
 
-export default function FlavorList({ flavors }: { flavors: Flavor[] }) {
-  const visible = flavors.filter((flavor) => flavor.status !== 'hidden');
+export default function FlavorList({ flavors, emptyMessage = 'No flavors in this category right now. Check back soon!' }: {
+  flavors: PublicMenuFlavor[];
+  emptyMessage?: string;
+}) {
   const ordered = [
-    ...visible.filter((flavor) => flavor.status === 'available'),
-    ...visible.filter((flavor) => flavor.status === 'unavailable'),
+    ...flavors.filter((flavor) => flavor.status === 'available'),
+    ...flavors.filter((flavor) => flavor.status === 'unavailable'),
   ];
 
   if (ordered.length === 0)
-    return <p className="empty">No flavors to show right now. Check back soon!</p>;
+    return <p className="empty">{emptyMessage}</p>;
 
   return (
     <ul className="flavor-list">

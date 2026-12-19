@@ -37,7 +37,8 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
         return path.equals("/")
             || path.equals("/actuator/health")
-            || path.startsWith("/error");
+            || path.startsWith("/error")
+            || PublicMenuRequestMatcher.GET_MENU.matches(request);
     }
 
     @Override
@@ -67,6 +68,11 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             FirebaseToken decoded = FirebaseAuth.getInstance().verifyIdToken(idToken);
             String uid = decoded.getUid();
             String email = decoded.getEmail();
+
+            if (uid == null || uid.isBlank() || uid.contains("/") || uid.equals(".") || uid.equals("..")) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
 
             // --- Fetch or create user doc in Firestore ---
             Firestore db = FirestoreClient.getFirestore();
@@ -102,6 +108,13 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                 authorities.add(new SimpleGrantedAuthority("ROLE_APPROVED"));
             }
             featurePermissions.stream().map(FeaturePermission::authority).forEach(authorities::add);
+            if (snap.exists() && snap.get("coffeeShops") instanceof Map<?, ?> memberships) {
+                memberships.forEach((shop, role) -> {
+                    if (shop instanceof String id && "editor".equals(role)) {
+                        authorities.add(coffeeEditor(id));
+                    }
+                });
+            }
 
             var authentication = new UsernamePasswordAuthenticationToken(
                     decoded, // principal
@@ -121,11 +134,15 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
             filterChain.doFilter(request, response);
         } catch (FirebaseAuthException e) {
-            log.warn("Firebase token verification failed on {}: {}", path, e.getMessage());
+            log.warn("Firebase token verification failed on {}", path);
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
         } catch (Exception e) {
             log.error("Unexpected error in FirebaseAuthFilter on {}", path, e);
             response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    public static SimpleGrantedAuthority coffeeEditor(String shopId) {
+        return new SimpleGrantedAuthority("COFFEE_EDITOR_" + shopId);
     }
 }

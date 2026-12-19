@@ -2,12 +2,23 @@
 import { getIdToken, User } from 'firebase/auth';
 import type { MeResponse } from '@/lib/auth/types';
 import { normalizePermissions } from '@/lib/auth/permissions';
+import { auth } from '@/lib/firebase';
+
+function requireCurrentUser(user: User) {
+  if (auth.currentUser !== user) {
+    throw Object.assign(new Error('Authentication session changed'), {
+      code: 'auth/user-token-expired',
+    });
+  }
+}
 
 export async function apiFetch(path: string, user: User | null = null, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
 
   if (user) {
+    requireCurrentUser(user);
     const token = await getIdToken(user, false);
+    requireCurrentUser(user);
     headers.set('Authorization', `Bearer ${token}`);
   }
 
