@@ -41,11 +41,11 @@ The Next.js server proxies /app-api/me and forwards the Firebase ID token to the
 Front doors and bypass prevention
 Cloud Run \*.run.app URLs ("two front doors")
 
-Web service: Requests on non-canonical hosts are redirected to https://kdilts.net, and /app-api/\* is blocked on non-canonical hosts.
+Web service: Requests on non-canonical hosts are redirected to https://kdilts.net, and /app-api/\* is blocked on non-canonical hosts. The proposed Terraform hardening disables the default web HTTPS endpoint while retaining both custom domain mappings and public invocation.
 
 API service: Requests are rejected by Cloud Run IAM with a fast 403 unless the caller is the web service account.
 
-This prevents bypassing Cloudflare protections (rate limiting, caching, etc.) by calling \*.run.app directly.
+Disabling the default web endpoint closes that access path after deployment. Direct access through Google's custom-domain infrastructure remains possible and may bypass Cloudflare protections. See the [coffee shop infrastructure security review](docs/coffee-shop-infrastructure-security.md) for provider compatibility, remaining origin exposure and deployment verification.
 
 Public endpoints
 Next.js /app-api/\*
@@ -60,19 +60,21 @@ Current routes include:
 
 /app-api/parks/[id]/wikipedia (public; not an open proxy; cached)
 
-Spring Boot /api/\*
+/app-api/public/coffee/shops/{shopId}/menu (public read-only menu proxy)
 
-Only /api/me is exposed intentionally
+/app-api/coffee/shops/{shopId}/manage (authenticated, shop-specific employee access)
+
+Spring Boot /api/\*
 
 Cloud Run IAM restricts invocations to the web service account
 
-Firebase ID token verification required
+Firebase ID token verification and application authorization apply to protected routes. The read-only customer menu route is available through the web proxy without customer authentication while still requiring Cloud Run IAM invocation by the web service account.
 
 Rate limiting and abuse controls
 
-Cloudflare rate limiting is applied to /app-api/\* to protect unauthenticated and semi-authenticated entry points.
+Cloudflare rate limiting is applied to /api/\* and /app-api/\* at 10 requests per 10 seconds per IP address, with a 10-second block. The separate public coffee shop allowlist permits the demo menu API path. See the [dashboard rule details](docs/coffee-shop-infrastructure-security.md#cloudflare-rules-existing-dashboard-configuration).
 
-Cloud Run autoscaling is capped at max instances = 3 per service to contain cost and reduce blast radius during abuse.
+Cloud Run sets minimum zero and maximum three instances per revision for both services. Multiple active revisions and temporary excess capacity can increase aggregate instances. These settings reduce cost exposure without placing a hard limit on spending.
 
 Headers and transport security
 
@@ -105,9 +107,7 @@ Direct curl to https://api-\*.run.app/api/me should return 403 quickly (Cloud Ru
 
 Verify "non-canonical host" behavior for web
 
-Requests to https://web-\*.run.app/ redirect to https://kdilts.net/.
-
-Requests to https://web-\*.run.app/app-api/... return 403.
+Before the infrastructure change is deployed, requests to the default web endpoint retain the non-canonical host redirect and API blocking behavior. After deployment, both former web `run.app` URL variants should no longer serve the application. Verify both custom domains and the API connection using the [post-deployment checklist](docs/coffee-shop-infrastructure-security.md#post-deployment-checklist-future-authorized-release).
 
 Threat model and scope
 
