@@ -1,5 +1,43 @@
 # Coffee shop employee management acceptance
 
+## Phase 3 follow-up — 19 December 2026
+
+**Ready for final review and acceptance.** All original automated acceptance scenarios and the additional regression cases pass on `experiment/coffee-shop-employee-management` (base revision `8243d5c` plus the uncommitted fixes). The cross-tab authentication correction was independently reviewed and manually verified in Brave before this follow-up. The original findings and execution record are retained below.
+
+### Verification results
+
+| Check | Result |
+| --- | --- |
+| `npm.cmd run check:all` | Pass. 53 Maven tests, zero failures or skips in the test phase, successful packaging, 80 Jest tests across 10 suites, successful Next compilation, TypeScript checking and static generation. |
+| `npx.cmd tsc -p e2e` | Pass. |
+| `npm.cmd run check:e2e` — run 1 | Pass. 24/24 in 1.2 minutes. |
+| `npm.cmd run check:e2e` — run 2 | Pass. 24/24 in 1.1 minutes. |
+
+Both Playwright runs used ephemeral headless Chromium contexts and the existing preflight checks. The verified Next and Spring listener PIDs were 34868 and 37132. The suites used local Firebase emulators and disposable accounts and shop records. All 21 original tests and three additional tests ran without skips, retries, expected failures or relaxed assertions. No cleanup errors were reported. The existing JVM dynamic-agent warning and Playwright `NO_COLOR`/`FORCE_COLOR` warning remain non-blocking. Local API verification required access outside the restricted sandbox and a process-scoped PowerShell `RemoteSigned` execution policy.
+
+### Resolution of findings
+
+| Original finding | Resolution and evidence |
+| --- | --- |
+| P1 cross-tab sign-out and account switch | Pass. Firebase persistence is configured at Auth initialization, and authenticated requests verify the current user before and after token retrieval. The security suite confirms protected UI and Save disappear on sign-out, the stored menu stays unchanged, the second employee cannot see the draft, and the original employee can recover it. Membership revocation and restoration also pass. |
+| P2 cross-tab sign-in | Pass. The existing management tab unlocks after authentication in the separate login tab without a refresh. |
+| P2 contradictory successful save response | Pass. PATCH and PUT responses must match each submitted editable field after applying the backend's name whitespace normalization. Omitted PATCH fields may reflect concurrent edits. Contradictory responses retain the editor, withhold confirmation and permit retry with the same creation UUID. The response structure and ID validation remain in place. |
+| P2 keyboard return | Pass at 1280×800, 375×740 and 740×375. Cancel, accepted Escape and successful save restore focus to the invoking control where available. Search receives focus when a renamed or moved flavor disappears from the filtered list. Creation returns focus to Add flavor. Declining discard leaves the editor open with usable focus. |
+| Authentication observer error callbacks | Corrected. Auth observers track the settled state using their change callbacks. Authentication operation errors are handled through promise rejections, including password reset and verification email. Account-loading errors continue to use the shared account status. Firebase documents the deprecated observer error callback in the [Auth API reference](https://firebase.google.com/docs/reference/js/auth.auth#authonauthstatechanged). |
+
+Added 12 Jest cases covering all four editable fields on PATCH and PUT responses, Java name normalization, concurrent changes to omitted PATCH fields and retry after an unconfirmed creation. Added three Playwright cases covering accepted and declined discard, focus after successful save and creation, focus fallback for search and category filters, and contradictory creation followed by a real normalized retry. The existing authorization, cache invalidation, concurrent edit, interrupted response and retry-safe creation checks remain green.
+
+### Final manual acceptance checklist
+
+- Repeat the shared-device account sign-in, sign-out, switching and original-account draft recovery flow using disposable local accounts in Brave.
+- Use the keyboard to open an editor, decline discard, cancel, save a rename and create a flavor. Confirm focus returns to the invoking control or the search box when the original row disappears.
+- Verify normalized names, category moves and changes appear on the public menu after saving. Exercise interrupted saves and confirm the retained draft can be retried.
+- Check touch scrolling, mobile keyboards, screen reader announcements and zoom on representative physical devices. Distributed cache behavior and additional browser engines remain outside this local automated run.
+
+The existing ordinary sign-out limitation remains: a request already dispatched may complete, and cross-tab delivery depends on shared persistent browser storage. No production access, deployment, dependency installation, backend authorization changes or schema changes were made.
+
+## Original acceptance review (historical record)
+
 Reviewed 18 December 2026 on `experiment/coffee-shop-employee-management`, application revision `e113457`. All application code was left unchanged.
 
 ## Executive summary

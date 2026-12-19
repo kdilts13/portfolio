@@ -78,8 +78,10 @@ export default function FlavorEditor({ draft, user, categories, change, saved, l
   }
 
   function cancel() {
-    if (!inFlight.current && (!dirty || window.confirm('Discard your unsaved changes?')))
+    if (!inFlight.current && (!dirty || window.confirm('Discard your unsaved changes?'))) {
+      dialog.current?.close();
       change(null);
+    }
   }
 
   async function submit() {
@@ -96,7 +98,10 @@ export default function FlavorEditor({ draft, user, categories, change, saved, l
         draft.original ? changes(draft) : values,
       );
       // Signing out or switching shops unmounts this dialog while the write may still complete.
-      if (dialog.current) saved(result);
+      if (dialog.current) {
+        dialog.current.close();
+        saved(result);
+      }
     } catch (reason) {
       const code = reason instanceof MenuError ? reason.status : 500;
       if (code === 401 || code === 403) {

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/auth-context';
+import type { User } from 'firebase/auth';
+import { saveFlavor, type Details } from '@/lib/coffee/management';
 import Management from '../src/app/coffee/[shopId]/manage/Management';
 
 jest.mock('@/context/auth-context', () => ({ useAuth: jest.fn() }));
@@ -250,6 +252,76 @@ it('does not confirm a mismatched save response or lose the draft after revocati
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText('Chai')).toBeNull();
   expect(screen.getByText(/draft is still/)).toBeInTheDocument();
+});
+
+const submitted: Details = {
+  name: 'Bean',
+  category: 'fruit',
+  status: 'hidden',
+  hasSugarFreeOption: false,
+};
+
+describe.each([false, true])('save response validation (create=%s)', (create) => {
+  it.each([
+    { name: 'Vanilla' },
+    { category: 'classic' },
+    { status: 'available' },
+    { hasSugarFreeOption: true },
+  ])('rejects a contradictory submitted field %p', async (contradiction) => {
+    const id = create ? crypto.randomUUID() : vanilla.id;
+    api.mockResolvedValueOnce(ok({ ...vanilla, ...submitted, id, ...contradiction }));
+    await expect(saveFlavor(user as User, 'demo', id, create, submitted)).rejects.toMatchObject({
+      status: 500,
+    });
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the backend-normalized name while preserving non-breaking spaces', async () => {
+    const id = create ? crypto.randomUUID() : vanilla.id;
+    const name = '\u00a0Bean\u00a0';
+    api.mockResolvedValueOnce(ok({ ...vanilla, ...submitted, id, name }));
+    await expect(
+      saveFlavor(user as User, 'demo', id, create, { ...submitted, name: `\u2003 ${name} \u2003` }),
+    ).resolves.toMatchObject({ name });
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('accepts concurrent changes to all fields omitted from a PATCH', async () => {
+  const committed = { ...vanilla, ...submitted };
+  api.mockResolvedValueOnce(ok(committed));
+  await expect(
+    saveFlavor(user as User, 'demo', vanilla.id, false, { name: ' Bean ' }),
+  ).resolves.toEqual(committed);
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it('retains a contradictory creation draft and retries with the original ID', async () => {
+  api.mockResolvedValueOnce(ok(menu));
+  render(page);
+  fireEvent.click(await screen.findByRole('button', { name: /Add flavor/ }));
+  fireEvent.change(screen.getByLabelText('Flavor name'), { target: { value: 'Bean' } });
+  api.mockImplementationOnce(async (target) =>
+    ok({
+      ...vanilla,
+      id: target.split('/').pop(),
+      name: 'Wrong',
+      status: 'hidden',
+      hasSugarFreeOption: false,
+    }),
+  );
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('confirm the save');
+  expect(screen.getByLabelText('Flavor name')).toHaveValue('Bean');
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(button('Save flavor')).toBeEnabled();
+  const [target, , init] = api.mock.calls[1];
+  api.mockResolvedValueOnce(
+    ok({ ...JSON.parse(init.body), id: target.split('/').pop(), sortOrder: 3 }),
+  );
+  save();
+  expect(await screen.findByText(/Bean saved/)).toBeInTheDocument();
+  expect(api.mock.calls[2][0]).toBe(target);
 });
 
 it('ignores a slow response from a previous shop and fails closed for mismatched data', async () => {

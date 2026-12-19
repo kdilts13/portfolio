@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useAuth } from '@/context/auth-context';
 import { isValidShopId } from '@/lib/coffee/public-menu';
@@ -104,6 +104,27 @@ function ShopEditor({
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [notice, setNotice] = useState('');
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const searchControl = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (draft || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const trigger = opener.current;
+    opener.current = null;
+    if (!menu || issue) return;
+    if (
+      trigger?.isConnected &&
+      !trigger.disabled &&
+      trigger.getClientRects().length &&
+      getComputedStyle(trigger).visibility === 'visible'
+    ) {
+      trigger.focus();
+    } else {
+      searchControl.current?.focus();
+    }
+  }, [draft, menu, issue]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -146,9 +167,15 @@ function ShopEditor({
   if (!menu) return <p role="status">Loading flavors…</p>;
 
   const defaultCategory = category || menu.categories[0]?.id || '';
-  function begin(flavor?: ManagedFlavor) {
+  function begin(trigger: HTMLButtonElement, flavor?: ManagedFlavor) {
+    opener.current = trigger;
     setNotice('');
     setDraft(startDraft(shopId, defaultCategory, flavor));
+  }
+
+  function changeDraft(next: Draft | null) {
+    if (!next) restoreFocus.current = true;
+    setDraft(next);
   }
 
   function saved(flavor: ManagedFlavor) {
@@ -158,7 +185,7 @@ function ShopEditor({
       flavors.sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : Number(a.id > b.id)));
       return { ...previous, flavors };
     });
-    setDraft(null);
+    changeDraft(null);
     setNotice(`${flavor.name} saved · ${statusLabels[flavor.status]}`);
   }
 
@@ -183,13 +210,18 @@ function ShopEditor({
       <div className="staff-tools">
         <div className="staff-actions">
           <input
+            ref={searchControl}
             aria-label="Search flavors"
             type="search"
             placeholder="Search flavors"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button className="primary" disabled={!menu.categories.length} onClick={() => begin()}>
+          <button
+            className="primary"
+            disabled={!menu.categories.length}
+            onClick={(event) => begin(event.currentTarget)}
+          >
             + Add flavor
           </button>
         </div>
@@ -233,7 +265,11 @@ function ShopEditor({
             <section key={group.id}>
               <h2>{group.label}</h2>
               {items.map((f) => (
-                <button key={f.id} className="staff-row" onClick={() => begin(f)}>
+                <button
+                  key={f.id}
+                  className="staff-row"
+                  onClick={(event) => begin(event.currentTarget, f)}
+                >
                   <span>
                     {f.name}
                     {f.hasSugarFreeOption && <small>Sugar-free option</small>}
@@ -251,7 +287,7 @@ function ShopEditor({
       {draft && (
         <FlavorEditor
           draft={draft}
-          change={setDraft}
+          change={changeDraft}
           user={user}
           categories={menu.categories}
           saved={saved}

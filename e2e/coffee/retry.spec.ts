@@ -155,3 +155,36 @@ test('F · a simulated same-ID 200 contradicting the submitted name cannot confi
   await expect(notice(page)).toHaveCount(0, { timeout: 2000 });
   await unconfirmed(page, 'Bean');
 });
+
+test('F · contradictory creation stays unconfirmed and retries with normalized name and the same UUID', async ({
+  shop,
+  page,
+  alice,
+}) => {
+  await manage(page, shop, alice);
+  const before = await flavors(shop);
+  await button(page, 'Add flavor').click();
+  await input(page).fill('  Coconut  ');
+  const urls: string[] = [];
+  await page.route(writes, (route) => {
+    urls.push(route.request().url());
+    if (urls.length > 1) return route.continue();
+    return route.fulfill({
+      status: 200,
+      json: {
+        ...route.request().postDataJSON(),
+        id: urls[0].split('/').pop(),
+        name: 'Wrong',
+        sortOrder: 5,
+      },
+    });
+  });
+  await save(page).click();
+  await unconfirmed(page, '  Coconut  ');
+  expect(await flavors(shop)).toEqual(before);
+  await commit(page, 'Coconut');
+  expect(urls).toEqual([urls[0], urls[0]]);
+  const committed = await flavors(shop);
+  expect(Object.keys(committed)).toHaveLength(Object.keys(before).length + 1);
+  expect(committed[urls[0].split('/').pop()!].fields.name).toEqual(str('Coconut'));
+});

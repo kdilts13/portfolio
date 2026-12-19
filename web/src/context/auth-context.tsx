@@ -45,7 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       generation.current !== request ||
       currentUser.current !== user ||
       auth.currentUser !== user
-    ) return;
+    )
+      return;
     setState({ user, me, loading: false, accountStatus: me ? 'ready' : 'error' });
   }, []);
 
@@ -70,11 +71,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setState({ user, me: null, loading: true, accountStatus: 'loading' });
       void loadAccount(user, request);
-    }, () => {
-      if (!mounted.current) return;
-      generation.current++;
-      currentUser.current = null;
-      setState({ user: null, me: null, loading: false, accountStatus: 'error' });
     });
 
     return () => {

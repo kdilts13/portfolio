@@ -56,6 +56,15 @@ function endpoint(shopId: string) {
   return `/app-api/coffee/shops/${encodeURIComponent(shopId)}/manage`;
 }
 
+// Match Java String.strip() for names accepted by FlavorEdit. Unlike JS trim(),
+// it preserves non-breaking spaces and the byte order mark.
+function normalizedName(name: string) {
+  return name.replace(
+    /^[ \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+|[ \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+$/g,
+    '',
+  );
+}
+
 export async function loadMenu(
   user: User,
   shopId: string,
@@ -90,5 +99,13 @@ export async function saveFlavor(
     body: JSON.stringify(changes),
   });
   if (!validFlavor(saved) || saved.id !== id) throw new MenuError(500);
+  if (
+    (changes.name !== undefined && saved.name !== normalizedName(changes.name)) ||
+    (changes.category !== undefined && saved.category !== changes.category) ||
+    (changes.status !== undefined && saved.status !== changes.status) ||
+    (changes.hasSugarFreeOption !== undefined &&
+      saved.hasSugarFreeOption !== changes.hasSugarFreeOption)
+  )
+    throw new MenuError(500);
   return saved;
 }

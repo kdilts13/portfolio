@@ -21,17 +21,16 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [msg, setMsg] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
-  const [authUnavailable, setAuthUnavailable] = useState(false);
 
-  useEffect(() => onAuthStateChanged(auth, (current) => {
-    if (auth.currentUser !== current) return;
-    setUser(current);
-    setInitializing(false);
-  }, () => {
-    setUser(null);
-    setAuthUnavailable(true);
-    setInitializing(false);
-  }), []);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (current) => {
+        if (auth.currentUser !== current) return;
+        setUser(current);
+        setInitializing(false);
+      }),
+    [],
+  );
 
   const getFirebaseErrorMessage = (err: unknown): string => {
     if (err instanceof FirebaseError) return err.code;
@@ -43,8 +42,14 @@ export default function LoginPage() {
     try {
       if (mode === 'signup') {
         const { user } = await createUserWithEmailAndPassword(auth, email, password);
-        await sendEmailVerification(user).catch(() => {});
-        setMsg('Account created. Verification email sent.');
+        try {
+          await sendEmailVerification(user);
+          setMsg('Account created. Verification email sent.');
+        } catch (error) {
+          setMsg(
+            `Account created. Verification email could not be sent (${getFirebaseErrorMessage(error)}).`,
+          );
+        }
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
@@ -66,14 +71,14 @@ export default function LoginPage() {
             {user ? 'Sign out' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </h1>
           {!user && (
-            <p className="text-sm text-muted">Use your email and password, or sign in with Google.</p>
+            <p className="text-sm text-muted">
+              Use your email and password, or sign in with Google.
+            </p>
           )}
         </header>
 
         {initializing ? (
           <p role="status">Checking your account…</p>
-        ) : authUnavailable ? (
-          <p role="alert">Authentication is unavailable. Reload this page to try again.</p>
         ) : !user ? (
           <>
             <div className="space-y-4">
@@ -124,8 +129,13 @@ export default function LoginPage() {
               className="text-sm text-muted underline underline-offset-2 hover:text-foreground"
               onClick={async () => {
                 if (!email) return setMsg('Enter your email first');
-                await sendPasswordResetEmail(auth, email);
-                setMsg('Password reset email sent (emulator).');
+                setMsg(null);
+                try {
+                  await sendPasswordResetEmail(auth, email);
+                  setMsg('Password reset email sent (emulator).');
+                } catch (error) {
+                  setMsg(getFirebaseErrorMessage(error));
+                }
               }}
             >
               Forgot password?
@@ -177,7 +187,15 @@ export default function LoginPage() {
                 <button
                   type="button"
                   className="btn-outline"
-                  onClick={() => sendEmailVerification(user)}
+                  onClick={async () => {
+                    setMsg(null);
+                    try {
+                      await sendEmailVerification(user);
+                      setMsg('Verification email sent.');
+                    } catch (error) {
+                      setMsg(getFirebaseErrorMessage(error));
+                    }
+                  }}
                 >
                   Resend verification email
                 </button>

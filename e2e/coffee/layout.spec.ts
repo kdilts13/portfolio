@@ -30,6 +30,66 @@ async function capture(page: Page, label: string) {
   expect.soft(issues, label + ' clipping').toEqual([]);
 }
 
+test('I · cancel and successful save restore focus to the invoking control', async ({
+  shop,
+  page,
+  alice,
+}) => {
+  await manage(page, shop, alice);
+  const trigger = button(page, 'Vanilla');
+  await trigger.press('Enter');
+  await input(page).fill('Private draft');
+  await input(page).focus();
+  page.once('dialog', (prompt) => prompt.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeVisible();
+  await expect(input(page)).toBeFocused();
+  page.once('dialog', (prompt) => prompt.accept());
+  await button(page, 'Cancel').press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await trigger.press('Enter');
+  await input(page).fill('Vanilla Bean');
+  await save(page).press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(page, 'Vanilla Bean')).toBeFocused();
+
+  const add = button(page, 'Add flavor');
+  await add.press('Enter');
+  await input(page).fill('Coconut');
+  await save(page).press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
+test('I · save restores focus to search when the invoking flavor is filtered out', async ({
+  shop,
+  page,
+  alice,
+}) => {
+  await manage(page, shop, alice);
+  const search = page.getByRole('searchbox');
+  await search.fill('Vanilla');
+  await button(page, 'Vanilla').press('Enter');
+  await input(page).fill('Bean');
+  await save(page).press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(page, 'Vanilla')).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport();
+
+  await search.clear();
+  await page.getByLabel('Filter by category').selectOption('classic');
+  await button(page, 'Bean').press('Enter');
+  await dialog(page).getByLabel('Category').selectOption('seasonal');
+  await save(page).press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(page, 'Bean')).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport();
+});
+
 async function focus(control: Locator) {
   await expect(control).toBeFocused();
   await expect(control).toBeInViewport();
