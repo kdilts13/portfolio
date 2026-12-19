@@ -156,8 +156,12 @@ resource "google_cloud_run_v2_service" "api" {
 }
 
 resource "google_cloud_run_v2_service" "web" {
-  name     = "web"
-  location = var.region
+  # The locked 5.45.2 provider exposes this endpoint control only in google-beta.
+  provider             = google-beta
+  name                 = "web"
+  location             = var.region
+  launch_stage         = "BETA"
+  default_uri_disabled = true
 
   lifecycle {
     ignore_changes = [
