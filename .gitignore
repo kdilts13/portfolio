@@ -67,6 +67,14 @@ web/.yarn/*
 
 # Testing
 web/coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.auth/
+e2e/.auth/
+e2e/credentials*.json
+e2e/storageState*.json
+*.jfr
 
 # Next.js build output
 web/.next/
